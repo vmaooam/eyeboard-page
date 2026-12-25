@@ -26,8 +26,8 @@ main{flex:1;min-height:0;display:flex}
 #say button{background:#fff;font-weight:800;font-size:19px;min-height:64px;padding:8px}
 #say #ok{background:#1b1613;color:#fff}
 small{font-size:14px}
-header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px;color:#1b1613}
-#toMemo{background:#ffe27a}#toType{background:#8fc7ff}
+header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px}
+#toMemo,#toType{background:#ffe27a;color:#1b1613}#toType{background:#8fc7ff}
 #memo{flex:1;background:#fff;border:3px solid #1b1613;border-radius:22px;overflow:hidden;position:relative}
 #pad{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #type{flex:1;display:flex;flex-direction:column}
@@ -39,14 +39,14 @@ header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px;color
 #keys div{flex:1;display:flex;margin:0 -3px}
 #keys button{flex:1 1 0;margin:3px;padding:0;min-height:44px;border-radius:12px;color:#1b1613;font-weight:800;font-size:5vmin;font-size:5vmin;font-size:clamp(22px,5vmin,44px);user-select:none;-webkit-user-select:none}
 #keys .c{background:#ffe27a}#keys .v{background:#8fc7ff}#keys .f{background:#e6e0d8;flex-grow:1.6;font-size:3.2vmin;font-size:3.2vmin;font-size:clamp(15px,3.2vmin,28px)}
-#keys .sp{flex-grow:4}#keys .say{background:#1b1613;color:#fff;flex-grow:3}#keys .on{background:#1b1613;color:#fff}
+#keys .sp{flex-grow:4}#keys .say{background:#c8102e;color:#fff;flex-grow:3}#keys .on{background:#fff;box-shadow:inset 0 0 0 4px #c8102e}
 #keys button:active{filter:brightness(.8)}
 [hidden]{display:none!important}
 </style></head><body>
 <header><h1 id="ttl">무엇이 필요하세요?</h1>
 <button id="toMemo" class="go">글씨 쓰기</button><button id="toType" class="go">글자판</button><button id="undo" class="go" hidden>한 번 지우기</button><button id="wipe" class="go" hidden>모두 지우기</button><button id="home" class="go" hidden>처음으로</button></header>
 <main><div id="grid"></div><section id="say" hidden><span id="pic" style="display:contents"></span><strong id="msg" aria-live="polite"></strong><p id="note"></p><div><button id="ok">맞아요</button><button id="again">다시 듣기</button><button id="no">아니에요</button></div></section><section id="memo" hidden><canvas id="pad"></canvas></section><section id="type" hidden><div id="out" aria-live="polite"></div><div id="hint"></div><div id="keys"></div></section></main>
-<small id="tip">그림을 누르면 소리로 말해줍니다. 숨쉬기 힘들어 보이거나 입술이 파래지면 화면을 쓰지 말고 바로 의료진이나 119를 부르세요. (말판 12월 25일 2번)</small>
+<small id="tip">그림을 누르면 소리로 말해줍니다. 숨쉬기 힘들어 보이거나 입술이 파래지면 화면을 쓰지 말고 바로 의료진이나 119를 부르세요. (말판 12월 25일 3번)</small>
 <script>{
   const $ = (i) => document.getElementById(i), K = "#1b1613", R = "#d3122f", W = "#fff", S = "#f6c9a4", B = "#2f6fd0";
   const svg = (s) => `<svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="${K}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${s}</svg>`;
@@ -282,7 +282,7 @@ header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px;color
     const t = w.replace(/ /g, "");
     return { w, a: apart(t), f: first(t) };
   });
-  let typed = [], shift = false, lastKey = "", lastAt = 0;
+  let typed = [], shift = false, num = false, lastKey = "", lastAt = 0;
   const find = (q) => {
     const a = apart(q.replace(/ /g, ""));
     return a ? LIST.filter((x) => x.a.startsWith(a) || x.f.startsWith(a)) : [];
@@ -305,7 +305,8 @@ header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px;color
       const k = shift && BIG[x] || x;
       return key(k, CHO.includes(k) ? "c" : "v");
     }).join("");
-    $("keys").innerHTML = `<div>${row(ROWS[0])}</div><div>${row(ROWS[1])}</div><div>${key("shift", "f" + (shift ? " on" : ""), "쌍자음")}${row(ROWS[2])}${key("back", "f", "지우기")}</div><div>${key("?", "f")}${key(" ", "f sp", "띄어쓰기")}${key("say", "f say", "말하기")}</div>`;
+    const nums = (r) => [...r].map((x) => key(x, "c")).join("");
+    $("keys").innerHTML = (num ? `<div>${nums("12345")}</div><div>${nums("67890")}</div><div>${[..."시분일번"].map((x) => key(x, "v")).join("")}${key("back", "f", "지우기")}</div>` : `<div>${row(ROWS[0])}</div><div>${row(ROWS[1])}</div><div>${key("shift", "f" + (shift ? " on" : ""), "쌍자음")}${row(ROWS[2])}${key("back", "f", "지우기")}</div>`) + `<div>${key("num", "f", num ? "한글" : "숫자")}${key("?", "f")}${key(" ", "f sp", "띄어쓰기")}${key("say", "f say", "말하기")}</div>`;
   };
   const text = () => {
     $("out").textContent = join(typed);
@@ -331,6 +332,12 @@ header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px;color
     lastAt = n;
     if (k === "shift") {
       shift = !shift;
+      board();
+      return;
+    }
+    if (k === "num") {
+      num = !num;
+      shift = false;
       board();
       return;
     }
@@ -365,7 +372,7 @@ header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px;color
   };
   $("toType").onclick = () => {
     tool("type", "글자판");
-    shift = false;
+    shift = num = false;
     board();
     text();
   };
