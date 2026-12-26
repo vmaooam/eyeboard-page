@@ -11,6 +11,7 @@ header{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
 h1{font-size:24px;font-weight:800;margin:0;flex:1 1 auto}
 button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:14px;min-height:48px;padding:8px 16px;background:var(--soft)}
 button:focus-visible{outline:4px solid #1769e0;outline-offset:2px}
+.remote button:focus{outline:7px solid #c8102e;outline-offset:-1px;box-shadow:inset 0 0 0 6px #fff;position:relative;z-index:1}
 main{flex:1;min-height:0;display:flex}
 #grid{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:12px}
 #grid.nine{grid-template-rows:repeat(3,minmax(0,1fr))}
@@ -46,7 +47,7 @@ header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px}
 <header><h1 id="ttl">무엇이 필요하세요?</h1>
 <button id="toMemo" class="go">글씨 쓰기</button><button id="toType" class="go">글자판</button><button id="undo" class="go" hidden>한 번 지우기</button><button id="wipe" class="go" hidden>모두 지우기</button><button id="home" class="go" hidden>처음으로</button></header>
 <main><div id="grid"></div><section id="say" hidden><span id="pic" style="display:contents"></span><strong id="msg" aria-live="polite"></strong><p id="note"></p><div><button id="ok">맞아요</button><button id="again">다시 듣기</button><button id="no">아니에요</button></div></section><section id="memo" hidden><canvas id="pad"></canvas></section><section id="type" hidden><div id="out" aria-live="polite"></div><div id="hint"></div><div id="keys"></div></section></main>
-<small id="tip">그림을 누르면 소리로 말해줍니다. 숨쉬기 힘들어 보이거나 입술이 파래지면 화면을 쓰지 말고 바로 의료진이나 119를 부르세요. (아이보드 12월 25일 7번)</small>
+<small id="tip">그림을 누르면 소리로 말해줍니다. 숨쉬기 힘들어 보이거나 입술이 파래지면 화면을 쓰지 말고 바로 의료진이나 119를 부르세요. (아이보드 12월 26일 1번)</small>
 <script>{
   const $ = (i) => document.getElementById(i), K = "#1b1613", R = "#d3122f", W = "#fff", S = "#f6c9a4", B = "#2f6fd0";
   const svg = (s) => `<svg viewBox="0 0 100 100" aria-hidden="true" fill="none" stroke="${K}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${s}</svg>`;
@@ -377,6 +378,62 @@ header .go{font-weight:800;font-size:19px;min-height:52px;padding:8px 20px}
     text();
   };
   draw();
+  const spots = () => [...document.querySelectorAll("button")].filter((b) => b.offsetWidth);
+  const go = (b) => {
+    document.body.classList.add("remote");
+    b == null ? void 0 : b.focus({ preventScroll: true });
+  };
+  const start = () => go(!$("say").hidden ? $("ok") : !$("type").hidden ? $("keys").querySelector("button") : $("grid").hidden ? $("home") : $("grid").querySelector("button"));
+  const move = (x, y) => {
+    const now = document.activeElement;
+    if (!spots().includes(now) || !document.body.classList.contains("remote")) {
+      start();
+      return;
+    }
+    const a = now.getBoundingClientRect(), far = (b) => {
+      const c = b.getBoundingClientRect(), dx = (c.left + c.right - a.left - a.right) / 2, dy = (c.top + c.bottom - a.top - a.bottom) / 2;
+      const on = x ? dx * x : dy * y, edge = x ? x > 0 ? c.left - a.right : a.left - c.right : y > 0 ? c.top - a.bottom : a.top - c.bottom;
+      if (edge < -4) return Infinity;
+      const gap = x ? Math.max(0, c.top - a.bottom, a.top - c.bottom) : Math.max(0, c.left - a.right, a.left - c.right);
+      return on + gap * 4 + Math.abs(x ? dy : dx) * 0.3;
+    };
+    const best = spots().filter((b) => b !== now).map((b) => [far(b), b]).sort((p, q) => p[0] - q[0])[0];
+    if (best && best[0] < Infinity) go(best[1]);
+  };
+  const press = () => {
+    const b = document.activeElement;
+    if (!spots().includes(b) || !document.body.classList.contains("remote")) {
+      start();
+      return;
+    }
+    const k = b.dataset.k, key2 = $("keys").contains(b), hint = $("hint").contains(b);
+    if (key2) b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+    else b.click();
+    if (!spots().includes(document.activeElement)) {
+      if (key2) go([...$("keys").querySelectorAll("button")].find((q) => q.dataset.k === k) || $("keys").querySelector("button"));
+      else if (hint) go($("keys").querySelector(".say"));
+      else start();
+    }
+  };
+  let keyAt = 0, keyWas = "";
+  addEventListener("keydown", (e) => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], ok = e.key === "Enter", out = ["Escape", "GoBack", "BrowserBack"].includes(e.key);
+    if (!d && !ok && !out) return;
+    e.preventDefault();
+    const n = Date.now();
+    if (e.repeat || n - keyAt < (e.key !== keyWas ? 120 : d ? 200 : 350)) return;
+    keyAt = n;
+    keyWas = e.key;
+    if (d) move(...d);
+    else if (ok) press();
+    else if (!$("home").hidden) {
+      home();
+      start();
+    }
+  });
+  addEventListener("pointerdown", (e) => {
+    if (e.isTrusted) document.body.classList.remove("remote");
+  }, true);
   const mark = (t) => (t.match(/\(아이보드 ([^)]+)\)/) || [])[1];
   const renew = async () => {
     try {
